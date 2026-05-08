@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Chuồng Trại Smart Farm</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --bg-gradient: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .dashboard {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .header-title {
+            text-align: center;
+            font-size: 28px;
+            font-weight: 800;
+            color: #1e293b;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--primary);
+        }
+
+        .card-header i {
+            margin-right: 10px;
+            font-size: 22px;
+        }
+
+        /* Sensor Styles */
+        .sensor-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: rgba(255,255,255,0.6);
+            border-radius: 12px;
+        }
+
+        .sensor-value {
+            font-size: 24px;
+            font-weight: 800;
+        }
+
+        .temp-color { color: #ef4444; }
+        .hum-color { color: #3b82f6; }
+
+        /* Mode Styles */
+        .mode-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .btn-mode {
+            flex: 1;
+            padding: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #e2e8f0;
+            color: var(--text-muted);
+        }
+
+        .btn-mode.active-auto { background: var(--primary); color: white; box-shadow: 0 4px 10px rgba(59, 130, 246, 0.4); }
+        .btn-mode.active-manual { background: var(--warning); color: white; box-shadow: 0 4px 10px rgba(245, 158, 11, 0.4); }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            background: #e2e8f0;
+            color: var(--text-main);
+        }
+
+        /* Device Styles */
+        .device-row {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .device-row:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .device-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .device-info span {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .device-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-action {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            color: white;
+        }
+
+        .btn-action:disabled {
+            background: #cbd5e1 !important;
+            color: #94a3b8;
+            cursor: not-allowed;
+            box-shadow: none !important;
+            transform: none !important;
+        }
+
+        .btn-on { background: var(--success); }
+        .btn-on:hover:not(:disabled) { background: #059669; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3); transform: translateY(-2px); }
+        
+        .btn-off { background: var(--danger); }
+        .btn-off:hover:not(:disabled) { background: #dc2626; box-shadow: 0 4px 10px rgba(239, 68, 68, 0.3); transform: translateY(-2px); }
+
+        /* Badge Status */
+        .badge-on { background: #d1fae5; color: #065f46; }
+        .badge-off { background: #fee2e2; color: #991b1b; }
+
+    </style>
+</head>
+
+<body>
+
+<div class="dashboard">
+    <div class="header-title">
+        <i class="fa-solid fa-leaf" style="color: var(--success);"></i> Smart Farm ESP32
+    </div>
+
+    <div class="grid-container">
+        
+        <div class="glass-card">
+            <div class="card-header">
+                <i class="fa-solid fa-chart-line"></i> Thông số môi trường
+            </div>
+            
+            <div class="sensor-row">
+                <div style="font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-temperature-half temp-color"></i> Nhiệt độ</div>
+                <div class="sensor-value temp-color"><span id="nhietdo">--</span>°C</div>
+            </div>
+
+            <div class="sensor-row">
+                <div style="font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-droplet hum-color"></i> Độ ẩm</div>
+                <div class="sensor-value hum-color"><span id="doam">--</span>%</div>
+            </div>
+        </div>
+
+        <div class="glass-card">
+            <div class="card-header">
+                <i class="fa-solid fa-microchip"></i> Chế độ hoạt động
+            </div>
+            
+            <div class="mode-container">
+                <button id="btnAuto" class="btn-mode" onclick="setAuto()"><i class="fa-solid fa-robot"></i> TỰ ĐỘNG</button>
+                <button id="btnManual" class="btn-mode" onclick="setManual()"><i class="fa-solid fa-hand-pointer"></i> THỦ CÔNG</button>
+            </div>
+            
+            <div style="text-align: center; margin-top: 20px;">
+                <span style="color: var(--text-muted); font-size: 14px;">Trạng thái hiện tại: </span>
+                <span id="mode" class="status-badge">--</span>
+            </div>
+        </div>
+
+        <div class="glass-card" style="grid-column: 1 / -1;">
+            <div class="card-header">
+                <i class="fa-solid fa-gamepad"></i> Bảng điều khiển thiết bị
+            </div>
+            
+            <div class="grid-container" style="gap: 30px;">
+                <div class="device-row">
+                    <div class="device-info">
+                        <span><i class="fa-solid fa-fan"></i> Quạt thông gió</span>
+                        <span id="fanStatus" class="status-badge">--</span>
+                    </div>
+                    <div class="device-controls">
+                        <button id="fanOn" class="btn-action btn-on" onclick="setFan(1)">BẬT</button>
+                        <button id="fanOff" class="btn-action btn-off" onclick="setFan(0)">TẮT</button>
+                    </div>
+                </div>
+
+                <div class="device-row">
+                    <div class="device-info">
+                        <span><i class="fa-solid fa-lightbulb" style="color: #fbbf24;"></i> Đèn sưởi</span>
+                        <span id="lightStatus" class="status-badge">--</span>
+                    </div>
+                    <div class="device-controls">
+                        <button id="lightOn" class="btn-action btn-on" onclick="setLight(1)">BẬT</button>
+                        <button id="lightOff" class="btn-action btn-off" onclick="setLight(0)">TẮT</button>
+                    </div>
+                </div>
+
+                <div class="device-row">
+                    <div class="device-info">
+                        <span><i class="fa-solid fa-bowl-food" style="color: #8b5cf6;"></i> Máy cho ăn</span>
+                        <span id="feedStatus" class="status-badge">--</span>
+                    </div>
+                    <div class="device-controls">
+                        <button id="feedOn" class="btn-action btn-on" onclick="setFeed(1)">CHO ĂN</button>
+                        <button id="feedOff" class="btn-action btn-off" onclick="setFeed(0)">DỪNG</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+/* DÁN CONFIG FIREBASE CỦA BẠN VÀO ĐÂY */
+const firebaseConfig = {
+apiKey: "AIzaSyA2nQ74IPwFg2VoOV9BAahQ-lY6_eS5IvE",
+authDomain: "chuongtraiesp32.firebaseapp.com",
+databaseURL: "https://chuongtraiesp32-default-rtdb.asia-southeast1.firebasedatabase.app",
+projectId: "chuongtraiesp32",
+storageBucket: "chuongtraiesp32.appspot.com",
+messagingSenderId: "970593902642",
+appId: "1:970593902642:web:b9a07939518515e609dc2b"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+/* ==================== ĐỌC DỮ LIỆU ==================== */
+
+/* NHIỆT ĐỘ */
+db.ref("chuongtrai/nhietdo").on("value", (snapshot) => {
+    let v = snapshot.val();
+    document.getElementById("nhietdo").innerText = v !== null ? v : "--";
+});
+
+/* ĐỘ ẨM */
+db.ref("chuongtrai/doam").on("value", (snapshot) => {
+    let v = snapshot.val();
+    document.getElementById("doam").innerText = v !== null ? v : "--";
+});
+
+/* CHẾ ĐỘ */
+db.ref("chuongtrai/chedo").on("value", (snapshot) => {
+    let mode = Number(snapshot.val());
+    
+    let modeText = document.getElementById("mode");
+    let btnAuto = document.getElementById("btnAuto");
+    let btnManual = document.getElementById("btnManual");
+
+    if (mode === 1) {
+        modeText.innerText = "TỰ ĐỘNG";
+        modeText.style.background = "#dbeafe";
+        modeText.style.color = "#1e40af";
+        btnAuto.classList.add("active-auto");
+        btnManual.classList.remove("active-manual");
+    } else {
+        modeText.innerText = "THỦ CÔNG";
+        modeText.style.background = "#fef3c7";
+        modeText.style.color = "#b45309";
+        btnAuto.classList.remove("active-auto");
+        btnManual.classList.add("active-manual");
+    }
+
+    let disable = mode === 1; // Khóa nút nếu ở chế độ tự động
+
+    document.getElementById("fanOn").disabled = disable;
+    document.getElementById("fanOff").disabled = disable;
+    document.getElementById("lightOn").disabled = disable;
+    document.getElementById("lightOff").disabled = disable;
+    document.getElementById("feedOn").disabled = disable;
+    document.getElementById("feedOff").disabled = disable;
+});
+
+/* QUẠT */
+db.ref("chuongtrai/quat").on("value", (snapshot) => {
+    let v = Number(snapshot.val());
+    let stt = document.getElementById("fanStatus");
+    if(v === 1) {
+        stt.innerText = "ĐANG BẬT";
+        stt.className = "status-badge badge-on";
+    } else {
+        stt.innerText = "ĐÃ TẮT";
+        stt.className = "status-badge badge-off";
+    }
+});
+
+/* ĐÈN */
+db.ref("chuongtrai/den").on("value", (snapshot) => {
+    let v = Number(snapshot.val());
+    let stt = document.getElementById("lightStatus");
+    if(v === 1) {
+        stt.innerText = "ĐANG BẬT";
+        stt.className = "status-badge badge-on";
+    } else {
+        stt.innerText = "ĐÃ TẮT";
+        stt.className = "status-badge badge-off";
+    }
+});
+
+/* THỨC ĂN */
+db.ref("chuongtrai/thucan").on("value", (snapshot) => {
+    let v = Number(snapshot.val());
+    let stt = document.getElementById("feedStatus");
+    if(v === 1) {
+        stt.innerText = "ĐANG CHO ĂN";
+        stt.className = "status-badge badge-on";
+    } else {
+        stt.innerText = "ĐANG DỪNG";
+        stt.className = "status-badge badge-off";
+    }
+});
+
+
+/* ==================== ĐIỀU KHIỂN (GHI DỮ LIỆU) ==================== */
+
+function setAuto() { db.ref("chuongtrai/chedo").set(1); }
+function setManual() { db.ref("chuongtrai/chedo").set(0); }
+
+function setFan(value) { db.ref("chuongtrai/quat").set(value); }
+function setLight(value) { db.ref("chuongtrai/den").set(value); }
+function setFeed(value) { db.ref("chuongtrai/thucan").set(value); }
+
+</script>
+
+</body>
+</html>
